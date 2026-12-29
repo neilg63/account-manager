@@ -1,0 +1,38 @@
+[package]
+name = "account-manager"
+version = "0.1.0"
+edition = "2024"
+description = "User accounts for Laravel for Rust applications: registration, verification codes, sessions, social login, MFA, API tokens, OAuth 2 clients, roles and scoped permissions."
+
+[lib]
+name = "account_manager"
+
+# A small host application for running the package on its own: `cargo run --features app -- serve`.
+[[bin]]
+name = "account-manager"
+path = "src/bin/app.rs"
+required-features = ["app"]
+
+[features]
+# The framework's `database` feature only compiles with a driver enabled, so one is on by default.
+default = ["postgres"]
+postgres = ["laravel-rust/database-postgres"]
+app = ["postgres", "laravel-rust/minijinja"]
+
+[dependencies]
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+serde_yaml_ng = "0.10"
+thiserror = "2"
+sha2 = "0.10"
+sha1 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+data-encoding = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+laravel-rust = { version = "0.7.0", default-features = false, features = ["database-postgres", "minijinja"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

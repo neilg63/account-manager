@@ -1,0 +1,36 @@
+use = ["cm", "backup"]
+from = "Example"
+
+[[routes]]
+prefixes = ["1"]
+use = ["session"]
+
+[providers.cm]
+url = "https://cm.test/v1.0/message"
+auth = { type = "header", name = "X-CM-PRODUCTTOKEN", value = "cm-token" }
+success = { path = "errorCode", equals = 0, allow_missing = true }
+json = { messages = { msg = [{ from = "{{from}}", to = [{ number = "{{to_00}}" }], allowedChannels = ["SMS"], body = { type = "auto", content = "{{text}}" } }] } }
+
+[providers.backup]
+url = "https://backup.test/messages"
+form = { to = "{{to}}", body = "{{text}}" }
+
+[providers.backup.auth]
+type = "oauth2"
+token_url = "https://auth.backup.test/token"
+client_id = "client"
+client_secret = "secret"
+scope = "sms.send"
+
+[providers.session]
+url = "https://session.test/sms"
+json = { to = "{{to_digits}}", text = "{{text}}" }
+message_id_path = "id"
+
+[providers.session.auth]
+type = "login"
+url = "https://session.test/login"
+json = { user = "robot", password = "hunter2" }
+token_path = "data.token"
+header = "X-Session"
+value = "{{token}}"

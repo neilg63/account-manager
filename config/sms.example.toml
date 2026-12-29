@@ -1,0 +1,94 @@
+# SMS providers for account-manager. Copy to config/sms.toml and point ACCOUNTS_SMS_CONFIG at it.
+#
+#   ${NAME}    replaced from the environment (.env) when the file is loaded
+#   {{to}}     +447700900123        {{to_digits}}  447700900123      {{to_00}}  00447700900123
+#   {{from}}   the sender           {{text}}       the message       {{id}}     unique per message
+#   {{token}}  inside `auth`, the token an `oauth2` or `login` block obtained
+
+use = ["cm", "twilio"]        # tried in order until one accepts the message
+from = "Example"              # sender name or number; SMS_FROM is used when this is absent
+
+# Some destinations go elsewhere, chosen by country calling code (longest prefix wins).
+# Here: WhatsApp first for most of Europe, falling back to SMS; everyone else gets `use`.
+[[routes]]
+prefixes = ["31", "32", "33", "34", "39", "49"]
+use = ["cm-whatsapp", "cm"]
+
+
+# --- CM.com: product token in a header (live gateway) ------------------------------------
+[providers.cm]
+url = "https://gw.messaging.cm.com/v1.0/message"
+auth = { type = "header", name = "X-CM-PRODUCTTOKEN", value = "${CM_PRODUCT_TOKEN}" }
+headers = { Accept = "application/json" }
+success = { path = "errorCode", equals = 0, allow_missing = true }
+
+[providers.cm.json.messages]
+msg = [{ from = "{{from}}", to = [{ number = "{{to_00}}" }], allowedChannels = ["SMS"], minimumNumberOfMessageParts = 1, maximumNumberOfMessageParts = 8, reference = "mobile_verification", body = { type = "auto", content = "{{text}}" } }]
+
+# --- CM.com over WhatsApp: the same account, another channel -----------------------------
+[providers.cm-whatsapp]
+url = "https://gw.messaging.cm.com/v1.0/message"
+auth = { type = "header", name = "X-CM-PRODUCTTOKEN", value = "${CM_PRODUCT_TOKEN}" }
+success = { path = "errorCode", equals = 0, allow_missing = true }
+
+[providers.cm-whatsapp.json.messages]
+msg = [{ from = "{{from}}", to = [{ number = "{{to_00}}" }], allowedChannels = ["WhatsApp"], reference = "mobile_verification", body = { type = "auto", content = "{{text}}" } }]
+
+# --- CM.com trial gateway: the key goes in the body, so `auth` is left out ---------------
+[providers.cm-trial]
+url = "https://api.cm.com/messaging/messagingtrial/gw/"
+success = { path = "errorCode", equals = 0, allow_missing = true }
+
+[providers.cm-trial.json.messages]
+authentication = { producttoken = "${CM_TRIAL_KEY}" }
+msg = [{ from = "{{from}}", to = [{ number = "{{to_00}}" }], allowedChannels = ["SMS"], body = { type = "auto", content = "{{text}}" } }]
+
+# --- HTTP basic authentication, form body ------------------------------------------------
+[providers.twilio]
+url = "https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json"
+auth = { type = "basic", username = "${TWILIO_SID}", password = "${TWILIO_TOKEN}" }
+form = { To = "{{to}}", From = "${TWILIO_FROM}", Body = "{{text}}" }
+message_id_path = "sid"
+
+# --- Bearer token ------------------------------------------------------------------------
+[providers.telnyx]
+url = "https://api.telnyx.com/v2/messages"
+auth = { type = "bearer", token = "${TELNYX_KEY}" }
+headers = { "Idempotency-Key" = "{{id}}" }
+json = { from = "{{from}}", to = "{{to}}", text = "{{text}}" }
+message_id_path = "data.id"
+
+# --- OAuth 2 client credentials: the token is fetched, cached and renewed ----------------
+[providers.oauth-example]
+url = "https://sms.example.com/v1/messages"
+json = { recipient = "{{to_digits}}", sender = "{{from}}", message = "{{text}}" }
+
+[providers.oauth-example.auth]
+type = "oauth2"
+token_url = "https://auth.example.com/oauth/token"
+client_id = "${SMS_CLIENT_ID}"
+client_secret = "${SMS_CLIENT_SECRET}"
+scope = "sms.send"
+credentials_in = "header"     # or "body"
+
+# --- A login request of the provider's own design ----------------------------------------
+[providers.login-example]
+url = "https://gateway.example.net/api/sms"
+json = { to = "{{to}}", body = "{{text}}" }
+success = { path = "status", equals = "accepted" }     # for APIs that answer 200 on failure
+
+[providers.login-example.auth]
+type = "login"
+url = "https://gateway.example.net/api/session"
+json = { user = "${SMS_USER}", password = "${SMS_PASSWORD}" }
+token_path = "data.token"
+expires_in_path = "data.expires_in"
+header = "X-Session-Token"
+value = "{{token}}"
+
+# --- API key in the query string, GET request --------------------------------------------
+[providers.query-example]
+url = "https://legacy.example.org/send"
+method = "GET"
+auth = { type = "query", name = "apikey", value = "${LEGACY_SMS_KEY}" }
+query = { to = "{{to_digits}}", msg = "{{text}}" }

@@ -1,0 +1,20 @@
+# The same format as sms.example.toml, in YAML.
+use: [cm]
+from: Example
+providers:
+  cm:
+    url: https://gw.messaging.cm.com/v1.0/message
+    auth:
+      type: header
+      name: X-CM-PRODUCTTOKEN
+      value: ${CM_PRODUCT_TOKEN}
+    json:
+      messages:
+        msg:
+          - from: "{{from}}"
+            reference: "{{id}}"
+            to:
+              - number: "{{to_00}}"
+            body:
+              type: auto
+              content: "{{text}}"
